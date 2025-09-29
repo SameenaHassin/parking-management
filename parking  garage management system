@@ -1,0 +1,380 @@
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+enum VehicleType {
+MOTORCYCLE, CAR, TRUCK
+}
+class Vehicle {
+private String licensePlate;
+private VehicleType type;
+public Vehicle(String licensePlate, VehicleType type) {
+this.licensePlate = licensePlate;
+this.type = type;
+}
+public String getLicensePlate() {
+return licensePlate;
+}
+public VehicleType getType() {
+return type;
+}
+@Override
+public String toString() {
+return type + " [" + licensePlate + "]";
+}
+}
+class ParkingSpot {
+private int spotNumber;
+private VehicleType spotType;
+private boolean isOccupied;
+private Vehicle currentVehicle;
+public ParkingSpot(int spotNumber, VehicleType spotType) {
+this.spotNumber = spotNumber;
+this.spotType = spotType;
+this.isOccupied = false;
+this.currentVehicle = null;
+}
+public int getSpotNumber() {
+return spotNumber;
+}
+public VehicleType getSpotType() {
+return spotType;
+
+}
+public boolean isOccupied() {
+return isOccupied;
+}
+public void assignVehicle(Vehicle vehicle) {
+this.currentVehicle = vehicle;
+this.isOccupied = true;
+}
+public void removeVehicle() {
+this.currentVehicle = null;
+this.isOccupied = false;
+}
+public Vehicle getCurrentVehicle() {
+return currentVehicle;
+}
+@Override
+public String toString() {
+return "Spot#" + spotNumber + " (" + spotType + ") " + (isOccupied ? "[Occupied by " +
+currentVehicle.getLicensePlate() + "]" : "[Available]");
+}
+}
+class Tariff {
+private double ratePerHour;
+public Tariff(double ratePerHour) {
+this.ratePerHour = ratePerHour;
+}
+public double calculateFee(Duration duration) {
+long hours = duration.toHours();
+if (duration.toMinutes() % 60 != 0) hours++;
+return ratePerHour * hours;
+}
+public double getRatePerHour() {
+return ratePerHour;
+}
+public void setRatePerHour(double ratePerHour) {
+this.ratePerHour = ratePerHour;
+}
+}
+class Ticket {
+private static int counter = 1;
+private int ticketID;
+private LocalDateTime entryTime;
+private LocalDateTime exitTime;
+
+private ParkingSpot spot;
+private Vehicle vehicle;
+private boolean isPaid;
+public Ticket(ParkingSpot spot, Vehicle vehicle) {
+this.ticketID = counter++;
+this.entryTime = LocalDateTime.now();
+this.spot = spot;
+this.vehicle = vehicle;
+this.isPaid = false;
+}
+public int getTicketID() {
+return ticketID;
+}
+public LocalDateTime getEntryTime() {
+return entryTime;
+}
+public LocalDateTime getExitTime() {
+return exitTime;
+}
+public void setExitTime(LocalDateTime exitTime) {
+this.exitTime = exitTime;
+}
+public ParkingSpot getSpot() {
+return spot;
+}
+public Vehicle getVehicle() {
+return vehicle;
+}
+public boolean isPaid() {
+return isPaid;
+}
+public void setPaid(boolean paid) {
+isPaid = paid;
+}
+public Duration getDuration() {
+if (exitTime == null) return Duration.between(entryTime, LocalDateTime.now());
+else return Duration.between(entryTime, exitTime);
+}
+@Override
+public String toString() {
+return "Ticket#" + ticketID + " Vehicle: " + vehicle + " Spot#: " + spot.getSpotNumber()
++ " Entry: " + entryTime;
+}
+}
+
+class Payment {
+private Ticket ticket;
+private double amount;
+private LocalDateTime paymentTime;
+public Payment(Ticket ticket, double amount) {
+this.ticket = ticket;
+this.amount = amount;
+this.paymentTime = LocalDateTime.now();
+}
+public double getAmount() {
+return amount;
+}
+public LocalDateTime getPaymentTime() {
+return paymentTime;
+}
+public Ticket getTicket() {
+return ticket;
+}
+@Override
+public String toString() {
+return "Payment Receipt:\nTicket#" + ticket.getTicketID() + "\nAmount Paid: $" +
+String.format("%.2f", amount) + "\nTime: " + paymentTime;
+}
+}
+class ExitGate {
+public boolean processExit(Ticket ticket, Payment payment) {
+if (ticket == null || payment == null) {
+System.out.println("Invalid ticket or payment.");
+return false;
+}
+if (ticket.isPaid()) {
+System.out.println("Ticket already paid.");
+return false;
+}
+ticket.setPaid(true);
+ticket.setExitTime(LocalDateTime.now());
+ParkingSpot spot = ticket.getSpot();
+spot.removeVehicle();
+System.out.println("Exit processed successfully for Ticket#" + ticket.getTicketID());
+return true;
+}
+}
+class ParkingLot {
+private List<ParkingSpot> spots;
+
+private Tariff tariff;
+private Map<Integer, Ticket> activeTickets;
+public ParkingLot(double ratePerHour) {
+this.spots = new ArrayList<>();
+this.tariff = new Tariff(ratePerHour);
+this.activeTickets = new HashMap<>();
+}
+public void addSpot(ParkingSpot spot) {
+spots.add(spot);
+}
+public List<ParkingSpot> getSpots() {
+return spots;
+}
+public boolean spotExists(int spotNumber) {
+for (ParkingSpot spot : spots) {
+if (spot.getSpotNumber() == spotNumber) {
+return true;
+}
+}
+return false;
+}
+public ParkingSpot findAvailableSpot(Vehicle vehicle) {
+for (ParkingSpot spot : spots) {
+if (!spot.isOccupied() && spot.getSpotType().ordinal() >= vehicle.getType().ordinal())
+{
+return spot;
+}
+}
+return null;
+}
+public Ticket parkVehicle(Vehicle vehicle) {
+ParkingSpot spot = findAvailableSpot(vehicle);
+if (spot == null) {
+System.out.println("No suitable parking spot available for your vehicle.");
+return null;
+}
+spot.assignVehicle(vehicle);
+Ticket ticket = new Ticket(spot, vehicle);
+activeTickets.put(ticket.getTicketID(), ticket);
+System.out.println("Ticket issued successfully:\n" + ticket);
+return ticket;
+}
+public Ticket getTicket(int ticketID) {
+return activeTickets.get(ticketID);
+
+}
+public double calculateFee(Ticket ticket) {
+Duration duration = ticket.getDuration();
+return tariff.calculateFee(duration);
+}
+public boolean exitVehicle(int ticketID) {
+Ticket ticket = activeTickets.get(ticketID);
+if (ticket == null) {
+System.out.println("Ticket ID not found.");
+return false;
+}
+if (ticket.isPaid()) {
+System.out.println("Vehicle already exited.");
+return false;
+}
+ticket.setExitTime(LocalDateTime.now());
+double fee = calculateFee(ticket);
+System.out.println("Fee to pay: $" + String.format("%.2f", fee));
+Scanner sc = new Scanner(System.in);
+System.out.print("Enter payment amount: $");
+double paymentAmount = 0;
+try {
+paymentAmount = Double.parseDouble(sc.nextLine());
+} catch (NumberFormatException e) {
+System.out.println("Invalid payment amount.");
+return false;
+}
+if (paymentAmount < fee) {
+System.out.println("Insufficient payment. Please pay full amount.");
+return false;
+}
+Payment payment = new Payment(ticket, paymentAmount);
+ExitGate gate = new ExitGate();
+if (gate.processExit(ticket, payment)) {
+activeTickets.remove(ticketID);
+System.out.println(payment);
+return true;
+}
+return false;
+}
+public void displayOccupancy() {
+System.out.println("\nParking Lot Occupancy:");
+for (ParkingSpot spot : spots) {
+System.out.println(spot);
+
+}
+System.out.println("Total Spots: " + spots.size());
+long occupied = spots.stream().filter(ParkingSpot::isOccupied).count();
+System.out.println("Occupied Spots: " + occupied);
+System.out.println("Available Spots: " + (spots.size() - occupied) + "\n");
+}
+public void setTariff(double ratePerHour) {
+tariff.setRatePerHour(ratePerHour);
+}
+}
+public class ParkingGarageManagement {
+private static ParkingLot parkingLot;
+public static void main(String[] args) {
+Scanner scanner = new Scanner(System.in);
+System.out.println("Welcome to Parking Garage Management System");
+System.out.print("Set hourly parking rate: $");
+double rate = 0;
+try {
+rate = Double.parseDouble(scanner.nextLine());
+} catch (NumberFormatException e) {
+System.out.println("Invalid input, setting default rate $5.0");
+rate = 5.0;
+}
+parkingLot = new ParkingLot(rate);
+boolean configured = false;
+while (!configured) {
+System.out.println("\nConfigure Parking Lot:");
+System.out.println("1. Add Parking Spot");
+System.out.println("2. Finish Configuration");
+System.out.print("Choose option: ");
+String option = scanner.nextLine();
+if ("1".equals(option)) {
+try {
+System.out.print("Enter spot number: ");
+int spotNum = Integer.parseInt(scanner.nextLine());
+System.out.print("Enter spot type (MOTORCYCLE, CAR, TRUCK): ");
+VehicleType type = VehicleType.valueOf(scanner.nextLine().toUpperCase());
+if (parkingLot.spotExists(spotNum)) {
+System.out.println("Spot number already exists.");
+} else {
+parkingLot.addSpot(new ParkingSpot(spotNum, type));
+System.out.println("Spot added successfully.");
+}
+
+} catch (Exception e) {
+System.out.println("Invalid input. Try again.");
+}
+} else if ("2".equals(option)) {
+if (parkingLot.getSpots().isEmpty()) {
+System.out.println("Add at least one spot before finishing.");
+} else {
+configured = true;
+}
+} else {
+System.out.println("Invalid option. Try again.");
+}
+}
+boolean exit = false;
+while (!exit) {
+System.out.println("\n--- Main Menu ---");
+System.out.println("1. Vehicle Entry (Issue Ticket)");
+System.out.println("2. Vehicle Exit (Calculate Fee & Pay)");
+System.out.println("3. Display Occupancy");
+System.out.println("4. Exit System");
+System.out.print("Choose option: ");
+String choice = scanner.nextLine();
+switch (choice) {
+case "1":
+vehicleEntry(scanner);
+break;
+case "2":
+vehicleExit(scanner);
+break;
+case "3":
+parkingLot.displayOccupancy();
+break;
+case "4":
+exit = true;
+System.out.println("Exiting system. Goodbye!");
+break;
+default:
+System.out.println("Invalid option. Please choose again.");
+}
+}
+scanner.close();
+}
+private static void vehicleEntry(Scanner scanner) {
+try {
+System.out.print("Enter vehicle license plate: ");
+String license = scanner.nextLine();
+System.out.print("Enter vehicle type (MOTORCYCLE, CAR, TRUCK): ");
+VehicleType type = VehicleType.valueOf(scanner.nextLine().toUpperCase());
+Vehicle vehicle = new Vehicle(license, type);
+Ticket ticket = parkingLot.parkVehicle(vehicle);
+if (ticket != null) {
+System.out.println("Ticket Issued: " + ticket.getTicketID() + " at " +
+ticket.getEntryTime());
+}
+} catch (IllegalArgumentException e) {
+System.out.println("Invalid vehicle type.");
+}
+}
+private static void vehicleExit(Scanner scanner) {
+try {
+System.out.print("Enter ticket ID: ");
+int ticketID = Integer.parseInt(scanner.nextLine());
+boolean success = parkingLot.exitVehicle(ticketID);
+if (!success) {
+System.out.println("Exit failed. Please check your ticket and payment.");
+}
+} catch (NumberFormatException e) {
+System.out.println("Invalid ticket ID.");
+}
+}
+}
